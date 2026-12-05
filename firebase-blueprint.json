@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Core RythuSetu user account and role record.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["farmer", "provider", "admin"] },
+        "preferredLang": { "type": "string", "enum": ["en", "te"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "preferredLang", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted administrator access marker.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "FarmerProfile": {
+      "title": "FarmerProfile",
+      "description": "Farmer agricultural profile with village, district, and landholding details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 16, "pattern": "^[0-9+\\-\\s]{10,16}$" },
+        "village": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "landAreaAcres": { "type": "number" },
+        "primaryCrop": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "phone", "village", "district", "landAreaAcres", "primaryCrop", "createdAt", "updatedAt"]
+    },
+    "ProviderProfile": {
+      "title": "ProviderProfile",
+      "description": "Resource provider identity and verification profile (PII protected).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 16, "pattern": "^[0-9+\\-\\s]{10,16}$" },
+        "address": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "village": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "identityDocType": { "type": "string", "enum": ["Aadhaar", "PAN", "VoterID", "FPO_Cert"] },
+        "identityNumberMasked": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"] },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "businessName", "ownerName", "phone", "address", "village", "district", "identityDocType", "identityNumberMasked", "verificationStatus", "ratingAvg", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "Resource": {
+      "title": "Resource",
+      "description": "Agricultural machinery, labour team, storage facility, or transport vehicle listed for rent.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "providerVerified": { "type": "boolean" },
+        "category": { "type": "string", "enum": ["machinery", "labour", "storage", "transport"] },
+        "subType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "titleTe": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "descriptionTe": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "village": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "pricingUnit": { "type": "string", "enum": ["hour", "day", "acre", "month", "km"] },
+        "priceInr": { "type": "number" },
+        "capacityLabel": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "imageUrl": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "approvalStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "availableFrom": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "availableTo": { "type": "string", "minLength": 8, "maxLength": 32 },
+        "isDemo": { "type": "boolean" },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "providerId", "providerName", "providerVerified", "category", "subType", "title", "titleTe", "description", "descriptionTe", "district", "village", "lat", "lng", "pricingUnit", "priceInr", "capacityLabel", "imageUrl", "approvalStatus", "availableFrom", "availableTo", "isDemo", "ratingAvg", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "ResourceAvailability": {
+      "title": "ResourceAvailability",
+      "description": "Date-level availability slots for an agricultural resource.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resourceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "slotStatus": { "type": "string", "enum": ["available", "booked", "blocked"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "resourceId", "providerId", "date", "slotStatus", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Resource rental booking transaction between a farmer and a provider.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resourceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resourceTitle": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["machinery", "labour", "storage", "transport"] },
+        "farmerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "farmerVillage": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "timeSlot": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "quantity": { "type": "number" },
+        "unitLabel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "pickupLocation": { "type": "string", "maxLength": 120 },
+        "destinationLocation": { "type": "string", "maxLength": 120 },
+        "distanceKm": { "type": "number" },
+        "cropType": { "type": "string", "maxLength": 60 },
+        "estimatedCostInr": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["Pending", "Accepted", "Rejected", "Confirmed", "In Progress", "Completed", "Cancelled"] },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "resourceId", "resourceTitle", "category", "farmerId", "farmerName", "farmerVillage", "providerId", "providerName", "date", "timeSlot", "quantity", "unitLabel", "estimatedCostInr", "status", "isDemo", "createdAt", "updatedAt"]
+    },
+    "SharedRentalGroup": {
+      "title": "SharedRentalGroup",
+      "description": "Smart shared machinery booking group combining adjacent smallholder farmers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "village": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "machineryType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "targetDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "timeSlot": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "totalAcres": { "type": "number" },
+        "estimatedTotalInr": { "type": "number" },
+        "costPerAcreInr": { "type": "number" },
+        "selectedResourceId": { "type": "string", "maxLength": 128 },
+        "selectedProviderName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Open", "Proposed", "Confirmed", "Completed", "Cancelled"] },
+        "participantCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "creatorId", "district", "village", "machineryType", "targetDate", "timeSlot", "totalAcres", "estimatedTotalInr", "costPerAcreInr", "status", "participantCount", "createdAt", "updatedAt"]
+    },
+    "SharedRentalParticipant": {
+      "title": "SharedRentalParticipant",
+      "description": "Individual smallholder farmer participating in a shared machinery booking group.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "village": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "acres": { "type": "number" },
+        "shareInr": { "type": "number" },
+        "decision": { "type": "string", "enum": ["accepted", "pending", "rejected"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "groupId", "farmerId", "farmerName", "village", "acres", "shareInr", "decision", "joinedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Farmer rating and review linked to a completed booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "resourceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookingId", "resourceId", "providerId", "farmerId", "farmerName", "rating", "comment", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Bilingual user notification for booking status and verification updates.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "titleTe": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "messageTe": { "type": "string", "minLength": 2, "maxLength": 500 },
+        "type": { "type": "string", "enum": ["booking", "shared", "verification", "complaint", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "title", "titleTe", "message", "messageTe", "type", "read", "createdAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Reported dispute or service complaint escalated for admin review.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "targetResourceId": { "type": "string", "maxLength": 128 },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["pricing", "equipment", "delay", "labour", "storage", "other"] },
+        "description": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "status": { "type": "string", "enum": ["Open", "Investigating", "Resolved"] },
+        "adminNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reporterId", "reporterName", "category", "description", "status", "createdAt", "updatedAt"]
+    },
+    "VerificationRequest": {
+      "title": "VerificationRequest",
+      "description": "Provider trust verification submission reviewed by platform administrators.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 10, "maxLength": 16, "pattern": "^[0-9+\\-\\s]{10,16}$" },
+        "district": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "documentType": { "type": "string", "enum": ["Aadhaar", "PAN", "VoterID", "FPO_Cert"] },
+        "documentMasked": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "providerId", "businessName", "ownerName", "phone", "district", "documentType", "documentMasked", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User account metadata and role selection."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin privileges registry."
+    },
+    "/farmerProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/FarmerProfile" },
+      "description": "Private farmer profile details including phone and land area."
+    },
+    "/providerProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/ProviderProfile" },
+      "description": "Private provider profile details and identity verification status."
+    },
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/Resource" },
+      "description": "Agricultural rental listings across machinery, labour, storage, and transport."
+    },
+    "/resourceAvailability/{availId}": {
+      "schema": { "$ref": "#/entities/ResourceAvailability" },
+      "description": "Availability slots per resource."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Booking records between farmers and resource providers."
+    },
+    "/sharedRentalGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/SharedRentalGroup" },
+      "description": "Smart shared machinery booking groups for smallholders."
+    },
+    "/sharedRentalGroups/{groupId}/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/SharedRentalParticipant" },
+      "description": "Participants joined in a shared rental group."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Reviews submitted for completed bookings."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Disputes and complaints managed by admins."
+    },
+    "/verificationRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/VerificationRequest" },
+      "description": "Provider KYC verification requests."
+    }
+  }
+}

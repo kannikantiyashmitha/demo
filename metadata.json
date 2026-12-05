@@ -1,0 +1,6 @@
+{
+  "name": "RythuSetu",
+  "description": "Integrated Agricultural Resource Rental Platform connecting Andhra Pradesh farmers with verified machinery, labour, storage, and transport providers.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

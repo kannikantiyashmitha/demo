@@ -1,0 +1,606 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection health check doc (single-doc get only, zero PII)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'kannikantiyashmitha@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonEmptyStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['machinery', 'labour', 'storage', 'transport'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'preferredLang', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'preferredLang', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isNonEmptyStr(data.displayName, 1, 100)
+        && isNonEmptyStr(data.email, 3, 160)
+        && data.role in ['farmer', 'provider', 'admin']
+        && data.preferredLang in ['en', 'te']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && isNonEmptyStr(data.email, 3, 160)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidFarmerProfile(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'phone', 'village', 'district', 'landAreaAcres', 'primaryCrop', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'phone', 'village', 'district', 'landAreaAcres', 'primaryCrop', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isNonEmptyStr(data.fullName, 2, 100)
+        && isNonEmptyStr(data.phone, 10, 16)
+        && data.phone.matches('^[0-9+\\-\\s]{10,16}$')
+        && isNonEmptyStr(data.village, 2, 80)
+        && isNonEmptyStr(data.district, 2, 80)
+        && data.landAreaAcres is number && data.landAreaAcres > 0 && data.landAreaAcres <= 10000
+        && isNonEmptyStr(data.primaryCrop, 2, 60)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProviderProfile(data) {
+      return data.keys().hasAll(['uid', 'businessName', 'ownerName', 'phone', 'address', 'village', 'district', 'identityDocType', 'identityNumberMasked', 'verificationStatus', 'ratingAvg', 'reviewCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'businessName', 'ownerName', 'phone', 'address', 'village', 'district', 'identityDocType', 'identityNumberMasked', 'verificationStatus', 'ratingAvg', 'reviewCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isNonEmptyStr(data.businessName, 2, 120)
+        && isNonEmptyStr(data.ownerName, 2, 100)
+        && isNonEmptyStr(data.phone, 10, 16)
+        && data.phone.matches('^[0-9+\\-\\s]{10,16}$')
+        && isNonEmptyStr(data.address, 4, 240)
+        && isNonEmptyStr(data.village, 2, 80)
+        && isNonEmptyStr(data.district, 2, 80)
+        && data.identityDocType in ['Aadhaar', 'PAN', 'VoterID', 'FPO_Cert']
+        && isNonEmptyStr(data.identityNumberMasked, 4, 32)
+        && data.verificationStatus in ['pending', 'verified', 'rejected']
+        && data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5
+        && data.reviewCount is int && data.reviewCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll(['id', 'providerId', 'providerName', 'providerVerified', 'category', 'subType', 'title', 'titleTe', 'description', 'descriptionTe', 'district', 'village', 'lat', 'lng', 'pricingUnit', 'priceInr', 'capacityLabel', 'imageUrl', 'approvalStatus', 'availableFrom', 'availableTo', 'isDemo', 'ratingAvg', 'reviewCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'providerId', 'providerName', 'providerVerified', 'category', 'subType', 'title', 'titleTe', 'description', 'descriptionTe', 'district', 'village', 'lat', 'lng', 'pricingUnit', 'priceInr', 'capacityLabel', 'imageUrl', 'approvalStatus', 'availableFrom', 'availableTo', 'isDemo', 'ratingAvg', 'reviewCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.providerId)
+        && isNonEmptyStr(data.providerName, 2, 120)
+        && data.providerVerified is bool
+        && isValidCategory(data.category)
+        && isNonEmptyStr(data.subType, 2, 60)
+        && isNonEmptyStr(data.title, 3, 140)
+        && isNonEmptyStr(data.titleTe, 3, 180)
+        && isNonEmptyStr(data.description, 10, 1000)
+        && isNonEmptyStr(data.descriptionTe, 10, 1200)
+        && isNonEmptyStr(data.district, 2, 80)
+        && isNonEmptyStr(data.village, 2, 80)
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.pricingUnit in ['hour', 'day', 'acre', 'month', 'km']
+        && data.priceInr is number && data.priceInr > 0 && data.priceInr <= 1000000
+        && isNonEmptyStr(data.capacityLabel, 2, 100)
+        && isNonEmptyStr(data.imageUrl, 5, 500)
+        && data.approvalStatus in ['pending', 'approved', 'rejected']
+        && isNonEmptyStr(data.availableFrom, 8, 32)
+        && isNonEmptyStr(data.availableTo, 8, 32)
+        && data.isDemo is bool
+        && data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5
+        && data.reviewCount is int && data.reviewCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResourceAvailability(data) {
+      return data.keys().hasAll(['id', 'resourceId', 'providerId', 'date', 'slotStatus', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'resourceId', 'providerId', 'date', 'slotStatus', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.resourceId)
+        && isValidId(data.providerId)
+        && isNonEmptyStr(data.date, 8, 20)
+        && data.slotStatus in ['available', 'booked', 'blocked']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['id', 'resourceId', 'resourceTitle', 'category', 'farmerId', 'farmerName', 'farmerVillage', 'providerId', 'providerName', 'date', 'timeSlot', 'quantity', 'unitLabel', 'estimatedCostInr', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'resourceId', 'resourceTitle', 'category', 'farmerId', 'farmerName', 'farmerVillage', 'providerId', 'providerName', 'date', 'timeSlot', 'quantity', 'unitLabel', 'pickupLocation', 'destinationLocation', 'distanceKm', 'cropType', 'estimatedCostInr', 'notes', 'status', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.resourceId)
+        && isNonEmptyStr(data.resourceTitle, 3, 140)
+        && isValidCategory(data.category)
+        && isValidId(data.farmerId)
+        && isNonEmptyStr(data.farmerName, 2, 100)
+        && isNonEmptyStr(data.farmerVillage, 2, 80)
+        && isValidId(data.providerId)
+        && isNonEmptyStr(data.providerName, 2, 120)
+        && isNonEmptyStr(data.date, 8, 20)
+        && isNonEmptyStr(data.timeSlot, 2, 40)
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 10000
+        && isNonEmptyStr(data.unitLabel, 1, 32)
+        && (!('pickupLocation' in data) || isNonEmptyStr(data.pickupLocation, 0, 120))
+        && (!('destinationLocation' in data) || isNonEmptyStr(data.destinationLocation, 0, 120))
+        && (!('distanceKm' in data) || (data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 5000))
+        && (!('cropType' in data) || isNonEmptyStr(data.cropType, 0, 60))
+        && (!('notes' in data) || isNonEmptyStr(data.notes, 0, 500))
+        && data.estimatedCostInr is number && data.estimatedCostInr >= 0 && data.estimatedCostInr <= 5000000
+        && data.status in ['Pending', 'Accepted', 'Rejected', 'Confirmed', 'In Progress', 'Completed', 'Cancelled']
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedRentalGroup(data) {
+      return data.keys().hasAll(['id', 'creatorId', 'district', 'village', 'machineryType', 'targetDate', 'timeSlot', 'totalAcres', 'estimatedTotalInr', 'costPerAcreInr', 'status', 'participantCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'creatorId', 'district', 'village', 'machineryType', 'targetDate', 'timeSlot', 'totalAcres', 'estimatedTotalInr', 'costPerAcreInr', 'selectedResourceId', 'selectedProviderName', 'status', 'participantCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.creatorId)
+        && isNonEmptyStr(data.district, 2, 80)
+        && isNonEmptyStr(data.village, 2, 80)
+        && isNonEmptyStr(data.machineryType, 2, 60)
+        && isNonEmptyStr(data.targetDate, 8, 20)
+        && isNonEmptyStr(data.timeSlot, 2, 40)
+        && data.totalAcres is number && data.totalAcres > 0 && data.totalAcres <= 5000
+        && data.estimatedTotalInr is number && data.estimatedTotalInr >= 0 && data.estimatedTotalInr <= 5000000
+        && data.costPerAcreInr is number && data.costPerAcreInr >= 0 && data.costPerAcreInr <= 100000
+        && (!('selectedResourceId' in data) || isNonEmptyStr(data.selectedResourceId, 0, 128))
+        && (!('selectedProviderName' in data) || isNonEmptyStr(data.selectedProviderName, 0, 120))
+        && data.status in ['Open', 'Proposed', 'Confirmed', 'Completed', 'Cancelled']
+        && data.participantCount is int && data.participantCount >= 1 && data.participantCount <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedParticipant(data) {
+      return data.keys().hasAll(['id', 'groupId', 'farmerId', 'farmerName', 'village', 'acres', 'shareInr', 'decision', 'joinedAt'])
+        && data.keys().hasOnly(['id', 'groupId', 'farmerId', 'farmerName', 'village', 'acres', 'shareInr', 'decision', 'joinedAt'])
+        && isValidId(data.id)
+        && isValidId(data.groupId)
+        && isValidId(data.farmerId)
+        && isNonEmptyStr(data.farmerName, 2, 100)
+        && isNonEmptyStr(data.village, 2, 80)
+        && data.acres is number && data.acres > 0 && data.acres <= 1000
+        && data.shareInr is number && data.shareInr >= 0 && data.shareInr <= 1000000
+        && data.decision in ['accepted', 'pending', 'rejected']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['id', 'bookingId', 'resourceId', 'providerId', 'farmerId', 'farmerName', 'rating', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['id', 'bookingId', 'resourceId', 'providerId', 'farmerId', 'farmerName', 'rating', 'comment', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.bookingId)
+        && isValidId(data.resourceId)
+        && isValidId(data.providerId)
+        && isValidId(data.farmerId)
+        && isNonEmptyStr(data.farmerName, 2, 100)
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && isNonEmptyStr(data.comment, 3, 600)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'titleTe', 'message', 'messageTe', 'type', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'title', 'titleTe', 'message', 'messageTe', 'type', 'read', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && isNonEmptyStr(data.title, 2, 140)
+        && isNonEmptyStr(data.titleTe, 2, 180)
+        && isNonEmptyStr(data.message, 2, 400)
+        && isNonEmptyStr(data.messageTe, 2, 500)
+        && data.type in ['booking', 'shared', 'verification', 'complaint', 'system']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll(['id', 'reporterId', 'reporterName', 'category', 'description', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'reporterId', 'reporterName', 'targetResourceId', 'bookingId', 'category', 'description', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.reporterId)
+        && isNonEmptyStr(data.reporterName, 2, 100)
+        && (!('targetResourceId' in data) || isNonEmptyStr(data.targetResourceId, 0, 128))
+        && (!('bookingId' in data) || isNonEmptyStr(data.bookingId, 0, 128))
+        && data.category in ['pricing', 'equipment', 'delay', 'labour', 'storage', 'other']
+        && isNonEmptyStr(data.description, 10, 800)
+        && data.status in ['Open', 'Investigating', 'Resolved']
+        && (!('adminNote' in data) || isNonEmptyStr(data.adminNote, 0, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVerificationRequest(data) {
+      return data.keys().hasAll(['id', 'providerId', 'businessName', 'ownerName', 'phone', 'district', 'documentType', 'documentMasked', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'providerId', 'businessName', 'ownerName', 'phone', 'district', 'documentType', 'documentMasked', 'status', 'reviewedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.providerId)
+        && isNonEmptyStr(data.businessName, 2, 120)
+        && isNonEmptyStr(data.ownerName, 2, 100)
+        && isNonEmptyStr(data.phone, 10, 16)
+        && data.phone.matches('^[0-9+\\-\\s]{10,16}$')
+        && isNonEmptyStr(data.district, 2, 80)
+        && data.documentType in ['Aadhaar', 'PAN', 'VoterID', 'FPO_Cert']
+        && isNonEmptyStr(data.documentMasked, 4, 32)
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('reviewedBy' in data) || isNonEmptyStr(data.reviewedBy, 0, 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().uid == userId
+        && (incoming().role in ['farmer', 'provider'] || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLang', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. Admins Registry
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminUid) && isAdmin() && isValidAdminMarker(incoming());
+      allow delete: if isValidId(adminUid) && isAdmin();
+    }
+
+    // 3. Farmer Profiles (PII protected)
+    match /farmerProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidFarmerProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && (isOwner(userId) || isAdmin())
+        && isValidFarmerProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'village', 'district', 'landAreaAcres', 'primaryCrop', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 4. Provider Profiles (PII protected)
+    match /providerProfiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidProviderProfile(incoming())
+        && incoming().uid == userId
+        && incoming().verificationStatus == 'pending'
+        && incoming().ratingAvg == 0
+        && incoming().reviewCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidProviderProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            isOwner(userId)
+            && incoming().verificationStatus == existing().verificationStatus
+            && incoming().ratingAvg == existing().ratingAvg
+            && incoming().reviewCount == existing().reviewCount
+            && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'ownerName', 'phone', 'address', 'village', 'district', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 5. Resources (Public read for approved listings; owner/admin read for pending/rejected)
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId) && (
+        existing().approvalStatus == 'approved' ||
+        (isSignedIn() && existing().providerId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().approvalStatus == 'approved'
+        || (isSignedIn() && existing().providerId == request.auth.uid)
+        || isAdmin();
+      allow create: if isValidId(resourceId) && isSignedIn()
+        && isValidResource(incoming())
+        && incoming().id == resourceId
+        && incoming().providerId == request.auth.uid
+        && incoming().approvalStatus == 'pending'
+        && incoming().providerVerified == false
+        && incoming().ratingAvg == 0
+        && incoming().reviewCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(resourceId) && isSignedIn()
+        && isValidResource(incoming())
+        && incoming().id == existing().id
+        && incoming().providerId == existing().providerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().providerId == request.auth.uid
+            && incoming().approvalStatus == existing().approvalStatus
+            && incoming().providerVerified == existing().providerVerified
+            && incoming().ratingAvg == existing().ratingAvg
+            && incoming().reviewCount == existing().reviewCount
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'titleTe', 'description', 'descriptionTe', 'priceInr', 'pricingUnit', 'capacityLabel', 'availableFrom', 'availableTo', 'imageUrl', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(resourceId) && (isAdmin() || (isSignedIn() && existing().providerId == request.auth.uid));
+    }
+
+    // 6. Resource Availability
+    match /resourceAvailability/{availId} {
+      allow get: if isValidId(availId);
+      allow list: if existing().slotStatus in ['available', 'booked', 'blocked'];
+      allow create, update: if isValidId(availId) && isSignedIn()
+        && isValidResourceAvailability(incoming())
+        && incoming().id == availId
+        && incoming().providerId == request.auth.uid
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/resources/$(incoming().resourceId));
+      allow delete: if isValidId(availId) && (isAdmin() || (isSignedIn() && existing().providerId == request.auth.uid));
+    }
+
+    // 7. Bookings (Strict participant access + Action-based state machine + Terminal lock)
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (
+        existing().farmerId == request.auth.uid ||
+        existing().providerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().farmerId == request.auth.uid ||
+        existing().providerId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(bookingId) && isSignedIn()
+        && isValidBooking(incoming())
+        && incoming().id == bookingId
+        && incoming().farmerId == request.auth.uid
+        && incoming().status == 'Pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/resources/$(incoming().resourceId));
+      allow update: if isValidId(bookingId) && isSignedIn()
+        && isValidBooking(incoming())
+        && incoming().id == existing().id
+        && incoming().resourceId == existing().resourceId
+        && incoming().farmerId == existing().farmerId
+        && incoming().providerId == existing().providerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            !(existing().status in ['Completed', 'Rejected', 'Cancelled'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && (
+              // Provider status transitions
+              (
+                existing().providerId == request.auth.uid && (
+                  (existing().status == 'Pending' && incoming().status in ['Accepted', 'Rejected']) ||
+                  (existing().status == 'Accepted' && incoming().status in ['Confirmed', 'In Progress']) ||
+                  (existing().status == 'Confirmed' && incoming().status == 'In Progress') ||
+                  (existing().status == 'In Progress' && incoming().status == 'Completed')
+                )
+              ) ||
+              // Farmer cancellation before In Progress
+              (
+                existing().farmerId == request.auth.uid
+                && existing().status in ['Pending', 'Accepted', 'Confirmed']
+                && incoming().status == 'Cancelled'
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // 8. Shared Rental Groups + Master Gate Participants Subcollection
+    match /sharedRentalGroups/{groupId} {
+      allow get: if isValidId(groupId) && isSignedIn() && (
+        existing().status in ['Open', 'Proposed', 'Confirmed'] ||
+        existing().creatorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        existing().status in ['Open', 'Proposed', 'Confirmed'] ||
+        existing().creatorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(groupId) && isSignedIn()
+        && isValidSharedRentalGroup(incoming())
+        && incoming().id == groupId
+        && incoming().creatorId == request.auth.uid
+        && incoming().status == 'Open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(groupId) && isSignedIn()
+        && isValidSharedRentalGroup(incoming())
+        && incoming().id == existing().id
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            !(existing().status in ['Completed', 'Cancelled'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['totalAcres', 'estimatedTotalInr', 'costPerAcreInr', 'selectedResourceId', 'selectedProviderName', 'status', 'participantCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(groupId) && (isAdmin() || (isSignedIn() && existing().creatorId == request.auth.uid));
+
+      match /participants/{participantId} {
+        allow get: if isValidId(groupId) && isValidId(participantId) && isSignedIn() && (
+          existing().farmerId == request.auth.uid ||
+          get(/databases/$(database)/documents/sharedRentalGroups/$(groupId)).data.creatorId == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          existing().farmerId == request.auth.uid ||
+          existing().decision in ['accepted', 'pending', 'rejected'] ||
+          isAdmin()
+        );
+        allow create: if isValidId(groupId) && isValidId(participantId) && isSignedIn()
+          && isValidSharedParticipant(incoming())
+          && incoming().id == participantId
+          && incoming().groupId == groupId
+          && incoming().farmerId == request.auth.uid
+          && incoming().joinedAt == request.time
+          && exists(/databases/$(database)/documents/sharedRentalGroups/$(groupId))
+          && get(/databases/$(database)/documents/sharedRentalGroups/$(groupId)).data.status in ['Open', 'Proposed'];
+        allow update: if isValidId(groupId) && isValidId(participantId) && isSignedIn()
+          && isValidSharedParticipant(incoming())
+          && incoming().id == existing().id
+          && incoming().groupId == existing().groupId
+          && incoming().farmerId == existing().farmerId
+          && incoming().joinedAt == existing().joinedAt
+          && (
+            isAdmin() || (
+              existing().farmerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['decision', 'shareInr'])
+            )
+          );
+        allow delete: if isValidId(groupId) && isValidId(participantId) && (isAdmin() || (isSignedIn() && existing().farmerId == request.auth.uid));
+      }
+    }
+
+    // 9. Reviews (Verified completed bookings only)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if existing().rating >= 1;
+      allow create: if isValidId(reviewId) && isSignedIn()
+        && isValidReview(incoming())
+        && incoming().id == reviewId
+        && incoming().farmerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+        && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.farmerId == request.auth.uid
+        && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.status == 'Completed';
+      allow update, delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    // 10. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId) && isSignedIn()
+        && isValidNotification(incoming())
+        && incoming().id == notificationId
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isSignedIn()
+        && isValidNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() || (
+            existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          )
+        );
+      allow delete: if isValidId(notificationId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+    }
+
+    // 11. Complaints
+    match /complaints/{complaintId} {
+      allow get: if isValidId(complaintId) && isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(complaintId) && isSignedIn()
+        && isValidComplaint(incoming())
+        && incoming().id == complaintId
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'Open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(complaintId) && isAdmin()
+        && isValidComplaint(incoming())
+        && incoming().id == existing().id
+        && incoming().reporterId == existing().reporterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(complaintId) && isAdmin();
+    }
+
+    // 12. Verification Requests
+    match /verificationRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().providerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().providerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId) && isSignedIn()
+        && isValidVerificationRequest(incoming())
+        && incoming().id == requestId
+        && incoming().providerId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) && isAdmin()
+        && isValidVerificationRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().providerId == existing().providerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+  }
+}
